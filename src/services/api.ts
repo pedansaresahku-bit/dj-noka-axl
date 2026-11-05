@@ -2,7 +2,7 @@ import { CalendarEvent, BookingFormData } from '../types';
 import { MONTHLY_CALENDAR_EVENTS } from '../data/djData';
 
 const API_BASE_URL = '';
-const LOCAL_STORAGE_EVENTS_KEY = 'noka_custom_events_v2';
+const LOCAL_STORAGE_EVENTS_KEY = 'noka_custom_events_v3';
 const LOCAL_STORAGE_BOOKINGS_KEY = 'noka_custom_bookings_v2';
 
 class ApiService {
@@ -17,7 +17,7 @@ class ApiService {
       const stored = localStorage.getItem(LOCAL_STORAGE_EVENTS_KEY);
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
     } catch {}
     return Object.values(MONTHLY_CALENDAR_EVENTS);
@@ -101,17 +101,21 @@ class ApiService {
       const res = await fetch(`${API_BASE_URL}/api/events`);
       if (res.ok) {
         const json = await this.safeJsonParse(res);
-        if (json.success && Array.isArray(json.data)) {
+        if (json.success && Array.isArray(json.data) && json.data.length > 0) {
           this.saveLocalEvents(json.data);
           return json.data;
-        } else if (Array.isArray(json)) {
+        } else if (Array.isArray(json) && json.length > 0) {
           this.saveLocalEvents(json);
           return json;
         }
       }
     } catch {}
 
-    return this.getLocalEvents();
+    const local = this.getLocalEvents();
+    if (!local || local.length === 0) {
+      return Object.values(MONTHLY_CALENDAR_EVENTS);
+    }
+    return local;
   }
 
   // Create event

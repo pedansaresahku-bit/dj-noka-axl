@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { MapPin, Flame, Eye, ChevronRight, Settings, ChevronLeft, Clock, Sparkles } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { MapPin, Flame, Eye, ChevronRight, Settings, ChevronLeft, Clock, Sparkles, Calendar } from 'lucide-react';
 import { CalendarEvent } from '../types';
 import { FadeIn } from './common/FadeIn';
 
@@ -21,6 +21,11 @@ const MONTH_SHORT = [
 ];
 
 const DAY_NAMES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const DAY_NAMES_ID = ['MINGGU', 'SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT', 'SABTU'];
+const MONTH_NAMES_ID = [
+  'JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI',
+  'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'
+];
 
 // Helper to get exact current time in WIB (Western Indonesian Time / GMT+7)
 const getWIBNow = () => {
@@ -35,27 +40,25 @@ export const EventCalendarSection: React.FC<EventCalendarSectionProps> = ({
   onOpenBooking,
   onOpenAdmin,
 }) => {
-  const wibNow = getWIBNow();
+  // Always anchor initial view to the CURRENT live date and month in WIB
+  const wibNow = useMemo(() => getWIBNow(), []);
   const [activeYear, setActiveYear] = useState<number>(wibNow.getFullYear());
-  const [activeMonth, setActiveMonth] = useState<number>(wibNow.getMonth()); // 0-indexed (8 = Sept)
+  const [activeMonth, setActiveMonth] = useState<number>(wibNow.getMonth()); // 0-indexed (10 = November)
 
-  // Auto switch active month if events exist for a particular month
-  React.useEffect(() => {
-    if (events && events.length > 0) {
-      for (const ev of events) {
-        const dateLower = (ev.dateStr || '').toLowerCase();
-        const foundIdx = MONTH_NAMES.findIndex((m) => dateLower.includes(m.toLowerCase()));
-        if (foundIdx !== -1) {
-          setActiveMonth(foundIdx);
-          break;
-        }
-      }
-    }
-  }, [events]);
+  // Find if DJ NOKA AXL has an event scheduled today (in WIB)
+  const todayDayNumber = wibNow.getDate();
+  const todayEvent = useMemo(() => {
+    return events.find((ev) => {
+      if (ev.day !== todayDayNumber) return false;
+      const dLower = (ev.dateStr || '').toLowerCase();
+      const currentMName = MONTH_NAMES[wibNow.getMonth()].toLowerCase();
+      const currentMShort = MONTH_SHORT[wibNow.getMonth()].toLowerCase();
+      return dLower.includes(currentMName) || dLower.includes(currentMShort);
+    }) || null;
+  }, [events, todayDayNumber, wibNow]);
 
-  // Days in selected month (e.g. 30 in Sept, 31 in Oct)
+  // Days in selected month (e.g. 30 in Nov, 31 in Oct)
   const daysInMonth = new Date(activeYear, activeMonth + 1, 0).getDate();
-
 
   // Map events by day number specifically for the active month
   const eventsByDay: Record<number, CalendarEvent> = {};
@@ -130,6 +133,12 @@ export const EventCalendarSection: React.FC<EventCalendarSectionProps> = ({
     const now = getWIBNow();
     setActiveYear(now.getFullYear());
     setActiveMonth(now.getMonth());
+    setTimeout(() => {
+      const el = document.getElementById('today-event-card');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 80);
   };
 
   return (
@@ -139,12 +148,18 @@ export const EventCalendarSection: React.FC<EventCalendarSectionProps> = ({
 
       <div className="max-w-7xl mx-auto">
         {/* Section Header */}
-        <div className="mb-8 sm:mb-12 flex flex-col md:flex-row md:items-end justify-between gap-6">
+        <div className="mb-6 sm:mb-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
           <FadeIn delay={0}>
             <div className="flex flex-wrap items-center gap-3 mb-3">
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-volt/10 border border-volt/30 text-volt text-xs font-mono tracking-widest uppercase shadow-volt-sm">
                 <Clock className="w-3.5 h-3.5 animate-pulse" />
                 <span>EVENT TOUR</span>
+              </div>
+
+              {/* Real-time date badge showing current date and month */}
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-volt/15 border border-volt/40 text-volt text-xs font-mono font-bold tracking-wider uppercase shadow-volt-sm">
+                <Calendar className="w-3.5 h-3.5" />
+                <span>HARI INI: {DAY_NAMES_ID[wibNow.getDay()]}, {wibNow.getDate()} {MONTH_NAMES_ID[wibNow.getMonth()]} {wibNow.getFullYear()}</span>
               </div>
 
               <button
@@ -161,7 +176,7 @@ export const EventCalendarSection: React.FC<EventCalendarSectionProps> = ({
               <span className="chrome-heading">{MONTH_NAMES[activeMonth]} {activeYear} TOUR</span>
             </h2>
             <p className="text-xs sm:text-sm font-mono text-slate-400 mt-2 max-w-2xl">
-              Live automated schedule synchronized with Asia/Jakarta (WIB) real-time clock. Automatically transitions when the month flips. Click any date to inspect flyer poster and location map.
+              Jadwal otomatis tersinkronisasi dengan zona waktu Asia/Jakarta (WIB). Selalu menampilkan tanggal dan bulan aktif saat ini saat website dimuat. Klik tanggal mana pun untuk detail flyer dan peta lokasi.
             </p>
           </FadeIn>
 
@@ -171,7 +186,7 @@ export const EventCalendarSection: React.FC<EventCalendarSectionProps> = ({
               onClick={prevMonth}
               className="shrink-0 p-2.5 sm:p-3 rounded-full bg-white/5 hover:bg-volt hover:text-black border border-white/10 text-white transition-all active:scale-90"
               aria-label="Previous Month"
-              title="Previous Month"
+              title="Bulan Sebelumnya"
             >
               <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
@@ -183,9 +198,9 @@ export const EventCalendarSection: React.FC<EventCalendarSectionProps> = ({
               <button
                 onClick={resetToWIBCurrent}
                 className="text-[9px] sm:text-[10px] font-mono px-2 py-0.5 rounded-full bg-volt/15 text-volt hover:bg-volt hover:text-black font-bold uppercase transition-all shrink-0"
-                title="Reset to current month in WIB"
+                title="Kembali ke Tanggal & Bulan Saat Ini"
               >
-                NOW
+                HARI INI
               </button>
             </div>
 
@@ -193,15 +208,114 @@ export const EventCalendarSection: React.FC<EventCalendarSectionProps> = ({
               onClick={nextMonth}
               className="shrink-0 p-2.5 sm:p-3 rounded-full bg-white/5 hover:bg-volt hover:text-black border border-white/10 text-white transition-all active:scale-90"
               aria-label="Next Month"
-              title="Next Month"
+              title="Bulan Berikutnya"
             >
               <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
           </FadeIn>
         </div>
 
+        {/* Live Spotlight Banner: Tanggal & Bulan Saat Ini */}
+        <FadeIn delay={0.08} className="mb-8">
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#14141E] via-[#0F0F17] to-[#0A0A0E] border-2 border-volt/40 p-4 sm:p-6 shadow-[0_0_35px_rgba(212,255,0,0.12)]">
+            {/* Top decorative line */}
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-volt via-cyan-400 to-volt" />
+
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+              <div className="flex items-start sm:items-center gap-4">
+                {/* Visual Date Badge */}
+                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-volt text-black flex flex-col items-center justify-center font-kanit font-black shrink-0 shadow-volt-sm border-2 border-white/20">
+                  <span className="text-[10px] sm:text-xs leading-none uppercase tracking-wider">{MONTH_SHORT[wibNow.getMonth()]}</span>
+                  <span className="text-2xl sm:text-3xl leading-none mt-0.5">{wibNow.getDate() < 10 ? `0${wibNow.getDate()}` : wibNow.getDate()}</span>
+                </div>
+
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                    <span className="px-2.5 py-0.5 rounded-full bg-volt/20 text-volt border border-volt/30 text-[10px] font-mono font-bold tracking-widest uppercase flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-volt animate-ping" />
+                      STATUS TANGGAL HARI INI
+                    </span>
+                    <span className="text-xs font-mono text-slate-300 font-semibold">
+                      {DAY_NAMES_ID[wibNow.getDay()]}, {wibNow.getDate()} {MONTH_NAMES_ID[wibNow.getMonth()]} {wibNow.getFullYear()} (WIB)
+                    </span>
+                  </div>
+
+                  {todayEvent ? (
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-kanit font-black text-lg sm:text-xl text-volt uppercase tracking-tight">
+                          TONIGHT LIVE: {todayEvent.clubName}
+                        </span>
+                        <span className="text-slate-500 hidden sm:inline">•</span>
+                        <span className="font-kanit font-bold text-base sm:text-lg text-white">
+                          {todayEvent.eventTitle}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-slate-400 mt-1">
+                        <span className="flex items-center gap-1 text-slate-300">
+                          <MapPin className="w-3.5 h-3.5 text-volt" />
+                          {todayEvent.city} ({todayEvent.venueAddress || todayEvent.clubName})
+                        </span>
+                        <span>•</span>
+                        <span className="flex items-center gap-1 text-volt font-bold">
+                          <Clock className="w-3.5 h-3.5" />
+                          {todayEvent.time}
+                        </span>
+                        <span>•</span>
+                        <span className="px-2 py-0.5 rounded bg-volt/10 text-volt text-[10px] font-bold">
+                          {todayEvent.ticketStatus}
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <p className="font-kanit font-bold text-base sm:text-lg text-white">
+                        AVAILABLE FOR BOOKING // TIDAK ADA JADWAL SHOW HARI INI
+                      </p>
+                      <p className="text-xs font-mono text-slate-400 mt-0.5">
+                        Tanggal ini terbuka untuk inquiry festival, club residency, atau event organizer. Hubungi management untuk booking.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 self-start md:self-auto shrink-0">
+                {todayEvent ? (
+                  <>
+                    <button
+                      onClick={() => onSelectEvent(todayEvent)}
+                      className="px-5 py-2.5 rounded-xl bg-volt hover:bg-volt-hover text-black font-kanit font-black text-xs uppercase tracking-wider transition-all shadow-volt-sm flex items-center gap-2 active:scale-95"
+                    >
+                      <Eye className="w-4 h-4" />
+                      <span>DETAIL EVENT HARI INI</span>
+                    </button>
+                    {todayEvent.googleMapsUrl && (
+                      <a
+                        href={todayEvent.googleMapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2.5 rounded-xl bg-white/5 hover:bg-white/15 text-white border border-white/10 text-xs font-mono transition-colors"
+                        title="Buka Peta Lokasi"
+                      >
+                        <MapPin className="w-4 h-4 text-volt" />
+                      </a>
+                    )}
+                  </>
+                ) : (
+                  <button
+                    onClick={onOpenBooking}
+                    className="px-5 py-2.5 rounded-xl bg-volt hover:bg-volt-hover text-black font-kanit font-bold text-xs uppercase tracking-wider transition-all shadow-volt-sm active:scale-95"
+                  >
+                    REQUEST TANGGAL INI
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </FadeIn>
+
         {/* Dynamic Days Grid Layout */}
-        {/* Dynamic Days Grid Layout (Single entrance observer) */}
         <FadeIn delay={0.1}>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
             {calendarDays.map((item) => {
@@ -210,14 +324,13 @@ export const EventCalendarSection: React.FC<EventCalendarSectionProps> = ({
               if (hasEvent && item.event) {
                 const ev = item.event;
                 return (
-                  <div key={item.day} className="h-full">
+                  <div key={item.day} id={item.isToday ? 'today-event-card' : undefined} className="h-full">
                     <div
                       onClick={() => onSelectEvent(ev)}
-                      className={`group relative h-full min-h-[170px] sm:min-h-[190px] rounded-2xl bg-[#111118] hover:bg-[#161622] border transition-all duration-300 p-4 flex flex-col justify-between cursor-pointer overflow-hidden shadow-[0_4px_20px_rgba(0,0,0,0.5)] hover:shadow-volt-sm hover:-translate-y-1 ${
-                        item.isToday
-                          ? 'border-volt shadow-[0_0_20px_rgba(212,255,0,0.25)] ring-1 ring-volt'
-                          : 'border-volt/50 hover:border-volt'
-                      }`}
+                      className={`group relative h-full min-h-[170px] sm:min-h-[190px] rounded-2xl bg-[#111118] hover:bg-[#161622] border transition-all duration-300 p-4 flex flex-col justify-between cursor-pointer overflow-hidden shadow-[0_4px_20px_rgba(0,0,0,0.5)] hover:shadow-volt-sm hover:-translate-y-1 ${item.isToday
+                        ? 'border-volt shadow-[0_0_25px_rgba(212,255,0,0.35)] ring-2 ring-volt bg-[#13131F]'
+                        : 'border-volt/50 hover:border-volt'
+                        }`}
                     >
                       {/* Top Glow bar */}
                       <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-volt via-cyan-400 to-volt" />
@@ -225,7 +338,8 @@ export const EventCalendarSection: React.FC<EventCalendarSectionProps> = ({
                       {/* Header: Date Number, Month Tag & Today Indicator */}
                       <div className="flex items-start justify-between">
                         <div className="flex items-baseline gap-1.5">
-                          <span className="font-kanit font-black text-2xl sm:text-3xl text-white group-hover:text-volt transition-colors">
+                          <span className={`font-kanit font-black text-2xl sm:text-3xl transition-colors ${item.isToday ? 'text-volt' : 'text-white group-hover:text-volt'
+                            }`}>
                             {item.day < 10 ? `0${item.day}` : item.day}
                           </span>
                           <span className="text-[10px] font-mono text-slate-400 font-bold uppercase">
@@ -234,14 +348,13 @@ export const EventCalendarSection: React.FC<EventCalendarSectionProps> = ({
                         </div>
                         <div className="flex items-center gap-1">
                           {item.isToday && (
-                            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-volt text-black font-black uppercase tracking-wider flex items-center gap-0.5">
+                            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-volt text-black font-black uppercase tracking-wider flex items-center gap-0.5 shadow-volt-sm animate-pulse">
                               <Sparkles className="w-2.5 h-2.5" />
                               <span>TODAY</span>
                             </span>
                           )}
-                          <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full uppercase font-bold tracking-wider ${
-                            item.isWeekend ? 'bg-volt/20 text-volt border border-volt/30' : 'bg-white/10 text-slate-300'
-                          }`}>
+                          <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full uppercase font-bold tracking-wider ${item.isWeekend ? 'bg-volt/20 text-volt border border-volt/30' : 'bg-white/10 text-slate-300'
+                            }`}>
                             {item.dayOfWeek}
                           </span>
                         </div>
@@ -264,13 +377,12 @@ export const EventCalendarSection: React.FC<EventCalendarSectionProps> = ({
 
                       {/* Bottom: Status & Quick Action */}
                       <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[10px] font-mono">
-                        <span className={`px-1.5 py-0.5 rounded uppercase font-bold ${
-                          ev.ticketStatus === 'SOLD OUT'
-                            ? 'text-red-400 bg-red-500/10'
-                            : ev.ticketStatus === 'FEW TICKETS'
+                        <span className={`px-1.5 py-0.5 rounded uppercase font-bold ${ev.ticketStatus === 'SOLD OUT'
+                          ? 'text-red-400 bg-red-500/10'
+                          : ev.ticketStatus === 'FEW TICKETS'
                             ? 'text-amber-400 bg-amber-500/10'
                             : 'text-emerald-400 bg-emerald-500/10'
-                        }`}>
+                          }`}>
                           {ev.ticketStatus}
                         </span>
 
@@ -286,32 +398,32 @@ export const EventCalendarSection: React.FC<EventCalendarSectionProps> = ({
 
               // Open date / Available date
               return (
-                <div key={item.day} className="h-full">
+                <div key={item.day} id={item.isToday ? 'today-event-card' : undefined} className="h-full">
                   <div
                     onClick={onOpenBooking}
-                    className={`group relative h-full min-h-[170px] sm:min-h-[190px] rounded-2xl bg-[#09090D] hover:bg-[#0E0E14] border transition-all duration-300 p-4 flex flex-col justify-between cursor-pointer ${
-                      item.isToday
-                        ? 'border-volt/70 ring-1 ring-volt/40 shadow-[0_0_15px_rgba(212,255,0,0.15)]'
-                        : 'border-white/5 hover:border-white/20'
-                    }`}
+                    className={`group relative h-full min-h-[170px] sm:min-h-[190px] rounded-2xl bg-[#09090D] hover:bg-[#0E0E14] border transition-all duration-300 p-4 flex flex-col justify-between cursor-pointer ${item.isToday
+                      ? 'border-volt shadow-[0_0_20px_rgba(212,255,0,0.25)] ring-2 ring-volt bg-[#13131F]'
+                      : 'border-white/5 hover:border-white/20'
+                      }`}
                   >
                     {/* Header: Date Number, Month & Day */}
                     <div className="flex items-start justify-between">
                       <div className="flex items-baseline gap-1.5">
-                        <span className="font-kanit font-bold text-xl sm:text-2xl text-slate-600 group-hover:text-slate-300 transition-colors">
+                        <span className={`font-kanit font-bold text-xl sm:text-2xl transition-colors ${item.isToday ? 'text-volt' : 'text-slate-600 group-hover:text-slate-300'
+                          }`}>
                           {item.day < 10 ? `0${item.day}` : item.day}
                         </span>
-                        <span className="text-[9px] font-mono text-slate-600 uppercase">
+                        <span className="text-[9px] font-mono text-slate-500 uppercase">
                           {MONTH_SHORT[activeMonth]}
                         </span>
                       </div>
                       <div className="flex items-center gap-1">
                         {item.isToday && (
-                          <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-volt font-bold uppercase">
+                          <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-volt text-black font-black uppercase shadow-volt-sm animate-pulse">
                             TODAY
                           </span>
                         )}
-                        <span className="text-[9px] font-mono text-slate-600 uppercase">
+                        <span className="text-[9px] font-mono text-slate-500 uppercase">
                           {item.dayOfWeek}
                         </span>
                       </div>
