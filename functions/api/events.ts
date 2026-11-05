@@ -1,4 +1,4 @@
-// Cloudflare Pages Function - /api/events with D1 SQL
+33// Cloudflare Pages Function - /api/events with D1 SQL
 
 const DEFAULT_NOVEMBER_EVENTS = [
   {
