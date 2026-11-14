@@ -22,8 +22,7 @@ CREATE TABLE IF NOT EXISTS events (
   createdAt DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
--- 2. Clear old test/past events if desired, or replace with November 2026 Gigs
-DELETE FROM events WHERE id LIKE 'cal-oct-%';
+-- 2. Insert or Replace November 2026 Gigs without deleting any existing data
 
 -- 3. Insert or Replace November 2026 Gigs
 INSERT OR REPLACE INTO events (

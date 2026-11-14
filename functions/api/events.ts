@@ -323,10 +323,8 @@ export async function onRequestGet(context: any) {
       const hasNov = (checkNov?.count || 0) > 0;
 
       if (!hasNov || forceSync) {
-        // Auto-seed November events directly into D1
-        const batchStmts: any[] = [
-          env.DB.prepare("DELETE FROM events WHERE id LIKE 'cal-oct-%' OR id LIKE 'cal-nov-%'")
-        ];
+        // Auto-seed November events directly into D1 without deleting existing data
+        const batchStmts: any[] = [];
         for (const ev of DEFAULT_NOVEMBER_EVENTS) {
           batchStmts.push(
             env.DB.prepare(
@@ -345,7 +343,7 @@ export async function onRequestGet(context: any) {
         await env.DB.batch(batchStmts);
       }
 
-      const { results } = await env.DB.prepare("SELECT * FROM events WHERE id LIKE 'cal-nov-%' ORDER BY day ASC").all();
+      const { results } = await env.DB.prepare("SELECT * FROM events ORDER BY day ASC").all();
       const rows = results || [];
       const parsed = rows.map((row: any) => ({
         ...row,

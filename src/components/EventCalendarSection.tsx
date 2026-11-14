@@ -64,6 +64,7 @@ export const EventCalendarSection: React.FC<EventCalendarSectionProps> = ({
   const eventsByDay: Record<number, CalendarEvent> = {};
   const currentMonthName = MONTH_NAMES[activeMonth].toLowerCase();
   const currentMonthShort = MONTH_SHORT[activeMonth].toLowerCase();
+  const currentMonthNameId = MONTH_NAMES_ID[activeMonth].toLowerCase();
 
   events.forEach((ev) => {
     // Check if format is DD/MM/YYYY
@@ -81,9 +82,15 @@ export const EventCalendarSection: React.FC<EventCalendarSectionProps> = ({
     const dateLower = (ev.dateStr || '').toLowerCase();
     const hasAnyMonth =
       MONTH_NAMES.some((m) => dateLower.includes(m.toLowerCase())) ||
-      MONTH_SHORT.some((m) => dateLower.includes(m.toLowerCase()));
+      MONTH_SHORT.some((m) => dateLower.includes(m.toLowerCase())) ||
+      MONTH_NAMES_ID.some((m) => dateLower.includes(m.toLowerCase()));
 
-    if (!hasAnyMonth || dateLower.includes(currentMonthName) || dateLower.includes(currentMonthShort)) {
+    if (
+      !hasAnyMonth ||
+      dateLower.includes(currentMonthName) ||
+      dateLower.includes(currentMonthShort) ||
+      dateLower.includes(currentMonthNameId)
+    ) {
       eventsByDay[ev.day] = ev;
     }
   });
